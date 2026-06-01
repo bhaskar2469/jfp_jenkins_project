@@ -1,0 +1,30 @@
+# secrets & local configs
+config/osms.ini
+config/certs/
+.env
+.env.*
+
+# logs
+*.log
+logs/
+
+# build artifacts
+dist/
+bin/
+*.exe
+*.out
+
+# go
+/vendor/
+
+# local / misc
+*.bak-*
+code/
+rnd/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store

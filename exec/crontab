@@ -1,0 +1,13 @@
+# Crontab file for JF-SentryTech Go scripts
+# Install: crontab scripts/sh/go/crontab
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+HOME=/home/ubuntu
+SCRIPT_DIR=/home/ubuntu/exec/
+
+# Warm start analytics - every 15 minutes
+#*/15 * * * * echo "[$(date)] Running warm start analytics" >> /home/ubuntu/logs/warm-start-analytics/warm_start_analytics_cron.log && bash "$SCRIPT_DIR/run-warm-start-analytics.sh" >> /home/ubuntu/logs/warm-start-analytics/warm_start_analytics_cron.log 2>&1
+
+# Master data refresh - 11:00 PM
+#0 23 * * * echo "[$(date)] Running master data refresh" >> /home/ubuntu/logs/master-data-refresh/master_data_refresh_cron.log && bash "$SCRIPT_DIR/run-master-data-refresh.sh" >> /home/ubuntu/logs/master-data-refresh/master_data_refresh_cron.log 2>&1
