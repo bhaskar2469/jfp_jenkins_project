@@ -1,46 +1,59 @@
 #!/bin/bash
+set -e
 
-SRC_DIR="/home/ubuntu/app/scripts/"
-DEST_DIR="/home/ubuntu/dist/"
+# Use env vars if set by Jenkins, otherwise fall back to defaults
+SRC_DIR="${SRC_DIR:-/home/ubuntu/app/scripts/}"
+DEST_DIR="${DEST_DIR:-/home/ubuntu/dist/}"
+
+echo "SRC_DIR  = $SRC_DIR"
+echo "DEST_DIR = $DEST_DIR"
 
 mkdir -p "${DEST_DIR}"
 
-pushd "${SRC_DIR}" > /dev/null
+# Find only direct subdirectories of app/scripts/ (each is one main package)
+for SCRIPT_DIR in "${SRC_DIR}"*/; do
+    [ -d "$SCRIPT_DIR" ] || continue
 
-while IFS= read -r -d '' SCRIPT_PATH; do
-    SCRIPT_NAME=$(basename "${SCRIPT_PATH}")
-    SCRIPT_DIR=$(dirname "${SCRIPT_PATH}")
-    
-    EXE_NAME="${SCRIPT_NAME%.*}"
-       
-    if [[ "${SCRIPT_NAME,,}" != *"helper"* ]]; then
-        
-        pushd "${SCRIPT_DIR}" > /dev/null
-               
-        BUILD_CMD="go build -o "${DEST_DIR}${EXE_NAME}""
-              
-        for helper in *helper*.go; do
-            if [ -f "$helper" ]; then
-                BUILD_CMD="${BUILD_CMD} "${helper}""
-            fi
-        done
-               
-        BUILD_CMD="${BUILD_CMD} ${SCRIPT_NAME}"
-        
-        eval ${BUILD_CMD}
-        
-        if [ $? -ne 0 ]; then
-            echo "Failed to build the Go script: ${SCRIPT_NAME}"
+    SCRIPT_DIR="${SCRIPT_DIR%/}"
+    DIR_NAME=$(basename "$SCRIPT_DIR")
+
+    # Skip helper-only dirs
+    GO_FILES=("$SCRIPT_DIR"/*.go)
+    MAIN_FILES=()
+    HELPER_FILES=()
+
+    for f in "${GO_FILES[@]}"; do
+        fname=$(basename "$f")
+        if [[ "${fname,,}" == *"helper"* ]]; then
+            HELPER_FILES+=("$f")
         else
-            echo "Build completed successfully for: ${SCRIPT_NAME}"
-          
-            chmod +x "${DEST_DIR}${EXE_NAME}"
+            MAIN_FILES+=("$f")
         fi
-               
-        popd > /dev/null
-    else
-        echo "Skipping helper file: ${SCRIPT_NAME}"
-    fi
-done < <(find . -type f -name "*.go" -print0)
+    done
 
-popd > /dev/null
+    if [ ${#MAIN_FILES[@]} -eq 0 ]; then
+        echo "Skipping (no main file): $DIR_NAME"
+        continue
+    fi
+
+    MAIN_FILE="${MAIN_FILES[0]}"
+    MAIN_NAME=$(basename "$MAIN_FILE")
+    EXE_NAME="${MAIN_NAME%.*}"
+    OUTPUT="${DEST_DIR}${EXE_NAME}"
+
+    BUILD_CMD="go build -o \"${OUTPUT}\""
+    for h in "${HELPER_FILES[@]}"; do
+        BUILD_CMD="${BUILD_CMD} \"${h}\""
+    done
+    BUILD_CMD="${BUILD_CMD} \"${MAIN_FILE}\""
+
+    echo "Building: $MAIN_NAME → $EXE_NAME"
+    if eval ${BUILD_CMD}; then
+        chmod +x "${OUTPUT}"
+        echo "Build completed successfully for: ${MAIN_NAME}"
+    else
+        echo "Failed to build: ${MAIN_NAME}"
+    fi
+done
+
+echo "Done. Binaries in: ${DEST_DIR}"
